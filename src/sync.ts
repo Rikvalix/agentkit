@@ -17,6 +17,7 @@ import {
 } from "./manifest.ts";
 import { copyPath, hashPath } from "./paths.ts";
 import { storeCommit } from "./store.ts";
+import { copyTemplate } from "./template.ts";
 
 export type ItemState = "clean" | "modified" | "missing";
 export type SyncAction =
@@ -32,11 +33,13 @@ export interface ItemReport {
 	item: ManifestItem;
 	state: ItemState;
 	action: SyncAction;
+	unresolved: string[];
 }
 
 export interface SyncOptions {
 	force?: boolean;
 	restore?: boolean;
+	vars?: Record<string, string>;
 }
 
 function requireManifest(projectDir: string) {
@@ -60,6 +63,7 @@ export function statusProject(projectDir: string): ItemReport[] {
 		item,
 		state: itemState(projectDir, item),
 		action: "up-to-date",
+		unresolved: [],
 	}));
 }
 
@@ -69,41 +73,51 @@ export function syncProject(
 	options: SyncOptions,
 ): ItemReport[] {
 	const manifest = requireManifest(projectDir);
+	const vars = options.vars ?? {};
 	const reports: ItemReport[] = [];
 	for (const item of manifest.items) {
 		const templatePath = join(store, "templates", item.template);
 		if (!existsSync(templatePath)) {
-			reports.push({ item, state: "missing", action: "removed-upstream" });
+			reports.push({
+				item,
+				state: "missing",
+				action: "removed-upstream",
+				unresolved: [],
+			});
 			continue;
 		}
+		const renderDir = mkdtempSync(join(tmpdir(), "agentkit-render-"));
+		const renderedPath = join(renderDir, "rendered");
+		const unresolved = copyTemplate(templatePath, renderedPath, vars);
+		const renderedHash = hashPath(renderedPath);
 		const state = itemState(projectDir, item);
 		const target = join(projectDir, item.target);
 		if (state === "missing") {
 			if (options.restore) {
-				copyPath(templatePath, target);
-				item.sha = hashPath(target);
-				reports.push({ item, state, action: "restored" });
+				copyPath(renderedPath, target);
+				item.sha = renderedHash;
+				reports.push({ item, state, action: "restored", unresolved });
 			} else {
-				reports.push({ item, state, action: "missing" });
+				reports.push({ item, state, action: "missing", unresolved });
 			}
 			continue;
 		}
 		if (state === "clean") {
-			if (hashPath(templatePath) === item.sha) {
-				reports.push({ item, state, action: "up-to-date" });
+			if (renderedHash === item.sha) {
+				reports.push({ item, state, action: "up-to-date", unresolved });
 			} else {
-				copyPath(templatePath, target);
-				item.sha = hashPath(target);
-				reports.push({ item, state, action: "updated" });
+				copyPath(renderedPath, target);
+				item.sha = renderedHash;
+				reports.push({ item, state, action: "updated", unresolved });
 			}
 			continue;
 		}
 		if (options.force) {
-			copyPath(templatePath, target);
-			item.sha = hashPath(target);
-			reports.push({ item, state, action: "forced" });
+			copyPath(renderedPath, target);
+			item.sha = renderedHash;
+			reports.push({ item, state, action: "forced", unresolved });
 		} else {
-			reports.push({ item, state, action: "kept" });
+			reports.push({ item, state, action: "kept", unresolved });
 		}
 	}
 	manifest.commit = storeCommit(store);
