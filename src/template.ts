@@ -1,0 +1,95 @@
+import {
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
+import { basename, dirname, join } from "node:path";
+
+const PLACEHOLDER = /\{\{\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\}\}/g;
+
+export interface RenderResult {
+	output: string;
+	unresolved: string[];
+}
+
+export function renderTemplate(
+	content: string,
+	vars: Record<string, string>,
+): RenderResult {
+	const unresolved: string[] = [];
+	const output = content.replace(PLACEHOLDER, (match, name: string) => {
+		if (name in vars) return vars[name];
+		unresolved.push(name);
+		return match;
+	});
+	return { output, unresolved };
+}
+
+export function autoVars(projectDir: string): Record<string, string> {
+	const vars: Record<string, string> = {};
+	try {
+		const pkg = JSON.parse(
+			readFileSync(join(projectDir, "package.json"), "utf8"),
+		) as { name?: unknown };
+		if (typeof pkg.name === "string" && pkg.name.length > 0)
+			vars.project_name = pkg.name;
+	} catch {
+		// no readable package.json
+	}
+	if (!vars.project_name) vars.project_name = basename(projectDir);
+	return vars;
+}
+
+export function parseVarArgs(args: string[]): {
+	vars: Record<string, string>;
+	invalid: string[];
+} {
+	const vars: Record<string, string> = {};
+	const invalid: string[] = [];
+	for (let i = 0; i < args.length; i++) {
+		const arg = args[i];
+		let pair: string | undefined;
+		if (arg === "--var") pair = args[++i];
+		else if (arg.startsWith("--var=")) pair = arg.slice("--var=".length);
+		else continue;
+		const eq = pair?.indexOf("=") ?? -1;
+		if (pair === undefined || eq <= 0) invalid.push(arg);
+		else vars[pair.slice(0, eq)] = pair.slice(eq + 1);
+	}
+	return { vars, invalid };
+}
+
+export function copyTemplate(
+	src: string,
+	dst: string,
+	vars: Record<string, string>,
+): string[] {
+	const unresolved: string[] = [];
+	copyRendered(src, dst, vars, unresolved);
+	return unresolved;
+}
+
+function copyRendered(
+	src: string,
+	dst: string,
+	vars: Record<string, string>,
+	unresolved: string[],
+): void {
+	if (statSync(src).isDirectory()) {
+		rmSync(dst, { recursive: true, force: true });
+		mkdirSync(dst, { recursive: true });
+		for (const entry of readdirSync(src))
+			copyRendered(join(src, entry), join(dst, entry), vars, unresolved);
+		return;
+	}
+	const { output, unresolved: local } = renderTemplate(
+		readFileSync(src, "utf8"),
+		vars,
+	);
+	unresolved.push(...local);
+	mkdirSync(dirname(dst), { recursive: true });
+	writeFileSync(dst, output);
+}
