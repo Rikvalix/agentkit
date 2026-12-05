@@ -21,10 +21,11 @@ The CLI keeps a local cache of this store at `~/.cache/agentkit/repo` (override 
 
 ## Commands
 
-| Command           | Description                                          |
-| ----------------- | ---------------------------------------------------- |
-| `agentkit list`   | List available templates, skills and variants        |
-| `agentkit update` | Clone or update the local cache of the central store |
+| Command                    | Description                                                                  |
+| -------------------------- | ---------------------------------------------------------------------------- |
+| `agentkit list`            | List available templates, skills and variants                                |
+| `agentkit update`          | Clone or update the local cache of the central store                         |
+| `agentkit init [--claude]` | Inject `AGENTS.md` (or `CLAUDE.md`) into the current project, write manifest |
 
 ## Repository layout
 
