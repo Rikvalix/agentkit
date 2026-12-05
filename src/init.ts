@@ -9,12 +9,14 @@ import {
 	upsertItem,
 	writeManifest,
 } from "./manifest.ts";
+import { applyScaffold, type ScaffoldResult } from "./scaffold.ts";
 import { storeCommit } from "./store.ts";
 
 export interface InitResult {
 	injected: ManifestItem[];
 	skipped: string[];
 	manifest: Manifest;
+	scaffold: ScaffoldResult;
 }
 
 export function initProject(
@@ -47,5 +49,6 @@ export function initProject(
 	};
 	for (const item of injected) upsertItem(manifest, item);
 	writeManifest(projectDir, manifest);
-	return { injected, skipped, manifest };
+	const scaffold = applyScaffold(projectDir, store, config);
+	return { injected, skipped, manifest, scaffold };
 }
