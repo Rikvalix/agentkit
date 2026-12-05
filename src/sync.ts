@@ -8,7 +8,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import {
 	MANIFEST_FILE,
 	type ManifestItem,
@@ -52,7 +52,7 @@ function requireManifest(projectDir: string) {
 }
 
 export function itemState(projectDir: string, item: ManifestItem): ItemState {
-	const target = join(projectDir, item.target);
+	const target = resolve(projectDir, item.target);
 	if (!existsSync(target)) return "missing";
 	return hashPath(target) === item.sha ? "clean" : "modified";
 }
@@ -91,7 +91,7 @@ export function syncProject(
 		const unresolved = copyTemplate(templatePath, renderedPath, vars);
 		const renderedHash = hashPath(renderedPath);
 		const state = itemState(projectDir, item);
-		const target = join(projectDir, item.target);
+		const target = resolve(projectDir, item.target);
 		if (state === "missing") {
 			if (options.restore) {
 				copyPath(renderedPath, target);
@@ -137,7 +137,7 @@ export function mergeItem(
 	const manifest = requireManifest(projectDir);
 	const item = manifest.items.find((entry) => entry.template === template);
 	if (!item) throw new Error(`no manifest item for template: ${template}`);
-	const target = join(projectDir, item.target);
+	const target = resolve(projectDir, item.target);
 	if (!existsSync(target))
 		throw new Error(
 			`target missing: ${item.target} (use "agentkit sync --restore")`,
