@@ -14,6 +14,25 @@ export function cacheDir(): string {
 	);
 }
 
+export function storeRoot(): string {
+	const override = process.env.AGENTKIT_STORE;
+	if (override) return override;
+	const cache = cacheDir();
+	if (existsSync(join(cache, "agentkit.json"))) return cache;
+	return repoRoot();
+}
+
+export function storeCommit(store: string): string {
+	try {
+		return execFileSync("git", ["-C", store, "rev-parse", "--short", "HEAD"], {
+			encoding: "utf8",
+			stdio: "pipe",
+		}).trim();
+	} catch {
+		return "unknown";
+	}
+}
+
 export function sourceUrl(config: AgentkitConfig): string {
 	const override = process.env.AGENTKIT_SOURCE;
 	if (override) return override;
