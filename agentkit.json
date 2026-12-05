@@ -1,6 +1,9 @@
 {
 	"name": "agentkit",
 	"version": "1.0.0",
-	"source": "github.com/Rikvalix/ai_template",
-	"scaffold": []
+	"source": "github.com/Rikvalix/agentkit",
+	"scaffold": [
+		{ "path": "docs/AGENTS.local.md", "template": "AGENTS.local.md" },
+		{ "path": "docs/ADR/.gitkeep", "content": "" }
+	]
 }
