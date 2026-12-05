@@ -1,0 +1,21 @@
+{
+	"name": "ai-template",
+	"version": "1.0.0",
+	"description": "Central store for agent file templates (AGENTS.md, CLAUDE.md, skills) and the agentkit CLI",
+	"type": "module",
+	"bin": {
+		"agentkit": "bin/agentkit"
+	},
+	"scripts": {
+		"test": "node --test tests/*.test.ts",
+		"lint": "biome check .",
+		"lint:fix": "biome check --write ."
+	},
+	"keywords": [],
+	"author": "",
+	"license": "ISC",
+	"packageManager": "pnpm@10.33.0",
+	"devDependencies": {
+		"@biomejs/biome": "2.6.10"
+	}
+}

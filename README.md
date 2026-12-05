@@ -1,1 +1,38 @@
-# ai_template
+# Ai Template
+
+[![Formatted with Biome](https://img.shields.io/badge/Formatted_with-Biome-60a5fa?style=flat&logo=biome)](https://biomejs.dev)
+
+Central store for agent file templates (`AGENTS.md`, `CLAUDE.md`, skills) plus the `agentkit` CLI that injects them into new projects.
+
+## Requirements
+
+- Node.js >= 24 (runs TypeScript natively, no build step)
+- git
+
+## Install
+
+Clone this repository, then alias the CLI:
+
+```sh
+alias agentkit="node /path/to/ai_template/bin/agentkit"
+```
+
+The CLI keeps a local cache of this store at `~/.cache/agentkit/repo` (override with the `AGENTKIT_CACHE` env var; the remote can be overridden with `AGENTKIT_SOURCE`).
+
+## Commands
+
+| Command           | Description                                          |
+| ----------------- | ---------------------------------------------------- |
+| `agentkit list`   | List available templates, skills and variants        |
+| `agentkit update` | Clone or update the local cache of the central store |
+
+## Repository layout
+
+```
+agentkit.json     # central config: metadata, source, default scaffold
+bin/agentkit      # CLI entry point (source = executable, no build)
+src/              # CLI modules
+templates/        # AGENTS.md, CLAUDE.md, skills/, variants/
+scaffold/         # skeletons copied into projects on init
+docs/             # project docs (ADR/, AGENTS.local.md)
+```
