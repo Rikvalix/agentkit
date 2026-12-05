@@ -39,6 +39,59 @@ test("autoVars prefers package.json name and falls back to the directory name", 
 	assert.ok(autoVars(withoutPkg).project_name.startsWith("fallback-name-"));
 });
 
+test("autoVars detects the crate name from Cargo.toml [package]", () => {
+	// given
+	const dir = mkdtempSync(join(tmpdir(), "cargo-proj-"));
+	writeFileSync(
+		join(dir, "Cargo.toml"),
+		'[package]\nname = "my-crate"\nversion = "0.1.0"\n\n[dependencies]\nserde = "1"\n',
+	);
+	// when / then
+	assert.equal(autoVars(dir).project_name, "my-crate");
+});
+
+test("autoVars detects the project name from settings.gradle and settings.gradle.kts", () => {
+	// given
+	const groovy = mkdtempSync(join(tmpdir(), "gradle-proj-"));
+	writeFileSync(
+		join(groovy, "settings.gradle"),
+		"rootProject.name = 'my-app'\n",
+	);
+	const kts = mkdtempSync(join(tmpdir(), "gradle-kts-proj-"));
+	writeFileSync(
+		join(kts, "settings.gradle.kts"),
+		'rootProject.name = "kts-app"\n',
+	);
+	// when / then
+	assert.equal(autoVars(groovy).project_name, "my-app");
+	assert.equal(autoVars(kts).project_name, "kts-app");
+});
+
+test("autoVars precedence: package.json over Cargo.toml over Gradle", () => {
+	// given
+	const dir = mkdtempSync(join(tmpdir(), "multi-proj-"));
+	writeFileSync(
+		join(dir, "package.json"),
+		JSON.stringify({ name: "pkg-wins" }),
+	);
+	writeFileSync(join(dir, "Cargo.toml"), '[package]\nname = "crate-name"\n');
+	writeFileSync(
+		join(dir, "settings.gradle"),
+		"rootProject.name = 'gradle-name'\n",
+	);
+	// when / then
+	assert.equal(autoVars(dir).project_name, "pkg-wins");
+	// given
+	const dir2 = mkdtempSync(join(tmpdir(), "multi-proj2-"));
+	writeFileSync(join(dir2, "Cargo.toml"), '[package]\nname = "crate-wins"\n');
+	writeFileSync(
+		join(dir2, "settings.gradle"),
+		"rootProject.name = 'gradle-name'\n",
+	);
+	// when / then
+	assert.equal(autoVars(dir2).project_name, "crate-wins");
+});
+
 test("parseVarArgs accepts --var k=v and --var=k=v, rejects invalid", () => {
 	// given / when
 	const { vars, invalid } = parseVarArgs([

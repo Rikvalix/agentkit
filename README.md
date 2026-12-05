@@ -32,7 +32,7 @@ The CLI keeps a local cache of this store at `~/.cache/agentkit/repo` (override 
 
 ## Templating
 
-Templates may contain `{{name}}` placeholders. Values are provided with `--var name=value` (repeatable) on `init` and `sync`; `project_name` is auto-detected from the project `package.json` or the directory name. Unresolved placeholders are left as-is and reported as warnings, never blocking.
+Templates may contain `{{name}}` placeholders. Values are provided with `--var name=value` (repeatable) on `init` and `sync`; `project_name` is auto-detected from the project build file (`package.json`, then `Cargo.toml`, then `settings.gradle`/`settings.gradle.kts`) or, failing that, the directory name. Unresolved placeholders are left as-is and reported as warnings, never blocking.
 
 ## Repository layout
 

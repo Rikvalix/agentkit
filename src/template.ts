@@ -29,18 +29,56 @@ export function renderTemplate(
 }
 
 export function autoVars(projectDir: string): Record<string, string> {
-	const vars: Record<string, string> = {};
+	return {
+		project_name: detectProjectName(projectDir) ?? basename(projectDir),
+	};
+}
+
+function detectProjectName(projectDir: string): string | undefined {
+	return (
+		packageJsonName(projectDir) ??
+		cargoName(projectDir) ??
+		gradleName(projectDir)
+	);
+}
+
+function packageJsonName(projectDir: string): string | undefined {
 	try {
 		const pkg = JSON.parse(
 			readFileSync(join(projectDir, "package.json"), "utf8"),
 		) as { name?: unknown };
-		if (typeof pkg.name === "string" && pkg.name.length > 0)
-			vars.project_name = pkg.name;
+		if (typeof pkg.name === "string" && pkg.name.length > 0) return pkg.name;
 	} catch {
 		// no readable package.json
 	}
-	if (!vars.project_name) vars.project_name = basename(projectDir);
-	return vars;
+	return undefined;
+}
+
+function cargoName(projectDir: string): string | undefined {
+	try {
+		const toml = readFileSync(join(projectDir, "Cargo.toml"), "utf8");
+		const packageSection = toml
+			.split(/^\[/m)
+			.find((section) => section.startsWith("package]"));
+		const match = packageSection?.match(/^name\s*=\s*"([^"]+)"/m);
+		return match?.[1];
+	} catch {
+		// no readable Cargo.toml
+	}
+	return undefined;
+}
+
+function gradleName(projectDir: string): string | undefined {
+	for (const file of ["settings.gradle", "settings.gradle.kts"]) {
+		try {
+			const content = readFileSync(join(projectDir, file), "utf8");
+			const match = content.match(/rootProject\.name\s*=\s*['"]([^'"]+)['"]/);
+			if (match) return match[1];
+		} catch {
+			// settings file absent
+		}
+	}
+	return undefined;
 }
 
 export function parseVarArgs(args: string[]): {
