@@ -26,7 +26,7 @@ The CLI keeps a local cache of this store at `~/.cache/agentkit/repo` (override 
 | `agentkit list`                       | List available templates, skills and variants                                                                                                                                       |
 | `agentkit update`                     | Clone or update the local cache of the central store                                                                                                                                |
 | `agentkit init [options]`             | Inject a template into the current project, scaffold `docs/`, write the manifest. Options: `--claude`, `--variant <name>`, `--skill a,b` / `--interactive`, `--global`, `--var k=v` |
-| `agentkit add <template> [--global]`  | Add a template (e.g. `skills/<name>`) to an already initialized project                                                                                                             |
+| `agentkit add [options]`              | Add skills (`--skill a,b`), variants (`--variant x`) or agent templates (`--agent-template AGENTS.md`) to an initialized project. Options: `--global`, `--var k=v`                  |
 | `agentkit sync [--force] [--restore]` | Reapply central templates per the manifest without losing local changes                                                                                                             |
 | `agentkit status`                     | Show which manifest items are modified or missing locally                                                                                                                           |
 | `agentkit merge <template>`           | Three-way merge of a locally modified item with the central version                                                                                                                 |
@@ -37,7 +37,7 @@ Templates may contain `{{name}}` placeholders. Values are provided with `--var n
 
 ## Skills and variants
 
-- Each skill is a directory `templates/skills/<name>/` containing `SKILL.md` and its files. Inject it into a project with `init --skill <name>` (lands in `.agents/skills/<name>/` of the project) or `add skills/<name> --global` (lands in `~/.agents/skills/`). Injected skills are tracked in the manifest like any other item, so `sync` updates them.
+- Each skill is a directory `templates/skills/<name>/` containing `SKILL.md` and its files. Inject it into a project with `init --skill <name>` (lands in `.agents/skills/<name>/` of the project) or `add --skill <name> --global` (lands in `~/.agents/skills/`). Injected skills are tracked in the manifest like any other item, so `sync` updates them.
 - Variants are directories `templates/variants/<name>/` whose files are copied to the project root with `init --variant <name>`.
 
 ## Repository layout

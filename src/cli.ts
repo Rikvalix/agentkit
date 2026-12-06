@@ -21,8 +21,12 @@ Usage:
     --interactive                Prompt for the skills to inject
     --global                     Install skills into the global skills directory instead of the project
     --var k=v                    Template variable (repeatable)
-  agentkit add <template> [--global] [--var k=v]
-                                 Add a template (e.g. skills/<name>) to an initialized project
+  agentkit add [options]           Add skills, variants or agent templates to an initialized project
+    --skill <names>                Comma-separated skills (repeatable), e.g. --skill a,b
+    --variant <names>              Comma-separated variants (repeatable), e.g. --variant nuxt-app
+    --agent-template <names>       Comma-separated agent templates (repeatable), e.g. --agent-template AGENTS.md
+    --global                       Install skills into the global skills directory instead of the project
+    --var k=v                      Template variable (repeatable)
   agentkit sync [--force] [--restore] [--var k=v]
                                  Reapply central templates per the manifest (never loses local changes)
   agentkit status                Show which manifest items are modified or missing locally
@@ -139,15 +143,35 @@ function selectedSkills(
 	interactive: boolean,
 	store: string,
 ): Promise<string[]> {
-	const fromFlags = (values["--skill"] ?? [])
-		.flatMap((value) => value.split(","))
-		.map((s) => s.trim())
-		.filter(Boolean);
+	const fromFlags = splitNames(values["--skill"]);
 	if (interactive)
 		return promptSkills(store).then((picked) => [
 			...new Set([...fromFlags, ...picked]),
 		]);
 	return Promise.resolve(fromFlags);
+}
+
+function splitNames(values: string[] | undefined): string[] {
+	return (values ?? [])
+		.flatMap((value) => value.split(","))
+		.map((name) => name.trim())
+		.filter(Boolean);
+}
+
+function failLegacyAdd(unknown: string[]): never {
+	console.error("agentkit add no longer accepts raw template paths:");
+	for (const token of unknown) {
+		const hint = token.startsWith("skills/")
+			? `--skill ${token.slice("skills/".length)}`
+			: token.startsWith("variants/")
+				? `--variant ${token.slice("variants/".length)}`
+				: `--agent-template ${token}`;
+		console.error(`  "${token}" -> agentkit add ${hint}`);
+	}
+	console.error(
+		"Use --skill <names>, --variant <names> or --agent-template <names> (see agentkit help)",
+	);
+	process.exit(1);
 }
 
 export async function main(argv: string[]): Promise<void> {
@@ -235,27 +259,67 @@ export async function main(argv: string[]): Promise<void> {
 				return;
 			}
 			case "add": {
-				const template = argv[1];
-				if (!template) {
+				const { flags, values, varArgs, unknown } = parseArgs(
+					argv.slice(1),
+					["--global"],
+					["--skill", "--variant", "--agent-template"],
+				);
+				if (unknown.length > 0) failLegacyAdd(unknown);
+				const store = storeRoot();
+				const available = listTemplates(store);
+				const requests = [
+					{
+						flag: "--skill",
+						prefix: "skills/",
+						available: available.skills,
+						names: splitNames(values["--skill"]),
+					},
+					{
+						flag: "--variant",
+						prefix: "variants/",
+						available: available.variants,
+						names: splitNames(values["--variant"]),
+					},
+					{
+						flag: "--agent-template",
+						prefix: "",
+						available: available.files,
+						names: splitNames(values["--agent-template"]),
+					},
+				].filter((request) => request.names.length > 0);
+				if (requests.length === 0) {
 					console.error(
-						"Usage: agentkit add <template> [--global] [--var k=v]",
+						"Usage: agentkit add (--skill <names> | --variant <names> | --agent-template <names>) [--global] [--var k=v]",
 					);
 					process.exit(1);
 				}
-				const { flags, varArgs, unknown } = parseArgs(argv.slice(2), [
-					"--global",
-				]);
-				failUnknown(unknown);
-				const result = addSkill(process.cwd(), storeRoot(), template, {
-					global: flags.includes("--global"),
-					vars: projectVars(varArgs),
-				});
-				console.log(
-					result.skipped
-						? `skipped ${template} (already exists at ${result.item.target})`
-						: `injected ${template} -> ${result.item.target} (${result.item.sha.slice(0, 8)})`,
-				);
-				printUnresolved(result.item.target, result.unresolved);
+				for (const request of requests) {
+					for (const name of request.names) {
+						if (!request.available.includes(name)) {
+							console.error(
+								`Unknown ${request.flag} name: ${name} (available: ${request.available.join(", ") || "none"})`,
+							);
+							process.exit(1);
+						}
+					}
+				}
+				const vars = projectVars(varArgs);
+				const global = flags.includes("--global");
+				for (const request of requests) {
+					for (const name of request.names) {
+						const template = `${request.prefix}${name}`;
+						const result = addSkill(process.cwd(), store, template, {
+							global,
+							vars,
+						});
+						console.log(
+							result.skipped
+								? `skipped ${template} (already exists at ${result.item.target})`
+								: `injected ${template} -> ${result.item.target} (${result.item.sha.slice(0, 8)})`,
+						);
+						printUnresolved(result.item.target, result.unresolved);
+					}
+				}
 				return;
 			}
 			case "sync": {
