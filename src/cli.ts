@@ -8,6 +8,7 @@ import { addSkill } from "./skills.ts";
 import { cacheDir, repoRoot, storeRoot, updateCache } from "./store.ts";
 import { mergeItem, statusProject, syncProject } from "./sync.ts";
 import { autoVars, parseVarArgs } from "./template.ts";
+import { addVariant } from "./variant.ts";
 
 const USAGE = `agentkit - central store for agent file templates
 
@@ -23,7 +24,7 @@ Usage:
     --var k=v                    Template variable (repeatable)
   agentkit add [options]           Add skills, variants or agent templates to an initialized project
     --skill <names>                Comma-separated skills (repeatable), e.g. --skill a,b
-    --variant <names>              Comma-separated variants (repeatable), e.g. --variant nuxt-app
+    --variant <names>              Comma-separated variants (repeatable); AGENTS.md goes to docs/AGENTS.local.md, other files to the project root
     --agent-template <names>       Comma-separated agent templates (repeatable), e.g. --agent-template AGENTS.md
     --global                       Install skills into the global skills directory instead of the project
     --var k=v                      Template variable (repeatable)
@@ -306,6 +307,25 @@ export async function main(argv: string[]): Promise<void> {
 				const vars = projectVars(varArgs);
 				const global = flags.includes("--global");
 				for (const request of requests) {
+					if (request.flag === "--variant") {
+						for (const name of request.names) {
+							const result = addVariant(process.cwd(), store, name, { vars });
+							for (const item of result.injected) {
+								console.log(
+									`injected ${item.template} -> ${item.target}${item.block ? ` (block ${item.block})` : ""} (${item.sha.slice(0, 8)})`,
+								);
+							}
+							for (const file of result.skipped)
+								console.log(
+									`skipped variants/${name}/${file} (already exists)`,
+								);
+							for (const placeholder of new Set(result.unresolved))
+								console.log(
+									`warning: unresolved placeholder {{${placeholder}}} in variants/${name}`,
+								);
+						}
+						continue;
+					}
 					for (const name of request.names) {
 						const template = `${request.prefix}${name}`;
 						const result = addSkill(process.cwd(), store, template, {

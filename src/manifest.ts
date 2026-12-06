@@ -8,6 +8,7 @@ export interface ManifestItem {
 	template: string;
 	target: string;
 	sha: string;
+	block?: string;
 }
 
 export interface Manifest {

@@ -38,7 +38,7 @@ Templates may contain `{{name}}` placeholders. Values are provided with `--var n
 ## Skills and variants
 
 - Each skill is a directory `templates/skills/<name>/` containing `SKILL.md` and its files. Inject it into a project with `init --skill <name>` (lands in `.agents/skills/<name>/` of the project) or `add --skill <name> --global` (lands in `~/.agents/skills/`). Injected skills are tracked in the manifest like any other item, so `sync` updates them.
-- Variants are directories `templates/variants/<name>/` whose files are copied to the project root with `init --variant <name>`.
+- Variants are directories `templates/variants/<name>/` whose files are copied to the project root with `init --variant <name>`. On an already initialized project, `add --variant <name>` copies the other files to the project root and stores the variant's `AGENTS.md` as a managed block (`<!-- agentkit:variant:<name> -->`) in `docs/AGENTS.local.md`, so `sync`/`status`/`merge` update only that block and never touch the rest of the file.
 
 ## Repository layout
 
