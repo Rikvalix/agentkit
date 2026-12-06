@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { blockHash, extractBlock, upsertBlock } from "./block.ts";
 import {
 	MANIFEST_FILE,
 	type ManifestItem,
@@ -52,9 +53,19 @@ function requireManifest(projectDir: string) {
 }
 
 export function itemState(projectDir: string, item: ManifestItem): ItemState {
+	const hash = itemHash(projectDir, item);
+	if (hash === null) return "missing";
+	return hash === item.sha ? "clean" : "modified";
+}
+
+function itemHash(projectDir: string, item: ManifestItem): string | null {
 	const target = resolve(projectDir, item.target);
-	if (!existsSync(target)) return "missing";
-	return hashPath(target) === item.sha ? "clean" : "modified";
+	if (!existsSync(target)) return null;
+	if (item.block) {
+		const inner = extractBlock(readFileSync(target, "utf8"), item.block);
+		return inner === null ? null : blockHash(inner);
+	}
+	return hashPath(target);
 }
 
 export function statusProject(projectDir: string): ItemReport[] {
@@ -89,13 +100,24 @@ export function syncProject(
 		const renderDir = mkdtempSync(join(tmpdir(), "agentkit-render-"));
 		const renderedPath = join(renderDir, "rendered");
 		const unresolved = copyTemplate(templatePath, renderedPath, vars);
-		const renderedHash = hashPath(renderedPath);
-		const state = itemState(projectDir, item);
 		const target = resolve(projectDir, item.target);
+		const applyRendered = () => {
+			if (item.block) {
+				const content = readFileSync(renderedPath, "utf8");
+				upsertBlock(target, item.block, content);
+				item.sha = blockHash(content);
+			} else {
+				copyPath(renderedPath, target);
+				item.sha = hashPath(target);
+			}
+		};
+		const renderedHash = item.block
+			? blockHash(readFileSync(renderedPath, "utf8"))
+			: hashPath(renderedPath);
+		const state = itemState(projectDir, item);
 		if (state === "missing") {
 			if (options.restore) {
-				copyPath(renderedPath, target);
-				item.sha = renderedHash;
+				applyRendered();
 				reports.push({ item, state, action: "restored", unresolved });
 			} else {
 				reports.push({ item, state, action: "missing", unresolved });
@@ -106,15 +128,13 @@ export function syncProject(
 			if (renderedHash === item.sha) {
 				reports.push({ item, state, action: "up-to-date", unresolved });
 			} else {
-				copyPath(renderedPath, target);
-				item.sha = renderedHash;
+				applyRendered();
 				reports.push({ item, state, action: "updated", unresolved });
 			}
 			continue;
 		}
 		if (options.force) {
-			copyPath(renderedPath, target);
-			item.sha = renderedHash;
+			applyRendered();
 			reports.push({ item, state, action: "forced", unresolved });
 		} else {
 			reports.push({ item, state, action: "kept", unresolved });
@@ -159,12 +179,47 @@ export function mergeItem(
 	const oursPath = join(dir, "ours");
 	const theirsPath = join(dir, "theirs");
 	writeFileSync(basePath, base);
+	if (item.block) {
+		writeFileSync(
+			oursPath,
+			extractBlock(readFileSync(target, "utf8"), item.block) ?? "",
+		);
+		writeFileSync(theirsPath, readFileSync(theirs, "utf8"));
+		const merged = mergeTexts(
+			oursPath,
+			basePath,
+			theirsPath,
+			readFileSync(target, "utf8"),
+		);
+		upsertBlock(target, item.block, merged.output);
+		item.sha = blockHash(
+			extractBlock(readFileSync(target, "utf8"), item.block) ?? "",
+		);
+		writeManifest(projectDir, manifest);
+		return { conflicts: merged.conflicts };
+	}
 	cpSync(target, oursPath);
 	cpSync(theirs, theirsPath);
-	let output: string;
-	let conflicts: number;
+	const merged = mergeTexts(
+		oursPath,
+		basePath,
+		theirsPath,
+		readFileSync(target, "utf8"),
+	);
+	writeFileSync(target, merged.output);
+	item.sha = hashPath(target);
+	writeManifest(projectDir, manifest);
+	return { conflicts: merged.conflicts };
+}
+
+function mergeTexts(
+	oursPath: string,
+	basePath: string,
+	theirsPath: string,
+	fallback: string,
+): { output: string; conflicts: number } {
 	try {
-		output = execFileSync(
+		const output = execFileSync(
 			"git",
 			[
 				"merge-file",
@@ -179,20 +234,16 @@ export function mergeItem(
 				basePath,
 				theirsPath,
 			],
-			{
-				encoding: "utf8",
-			},
+			{ encoding: "utf8" },
 		);
-		conflicts = 0;
+		return { output, conflicts: 0 };
 	} catch (error) {
 		const failure = error as { stdout?: string | Buffer; status?: number };
-		output = failure.stdout?.toString() ?? readFileSync(target, "utf8");
-		conflicts = failure.status ?? 1;
+		return {
+			output: failure.stdout?.toString() ?? fallback,
+			conflicts: failure.status ?? 1,
+		};
 	}
-	writeFileSync(target, output);
-	item.sha = hashPath(target);
-	writeManifest(projectDir, manifest);
-	return { conflicts };
 }
 
 function gitShow(store: string, commit: string, path: string): string | null {

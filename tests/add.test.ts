@@ -86,6 +86,10 @@ function makeStore(): string {
 		join(store, "templates", "variants", "web", "README.md"),
 		"# web variant\n",
 	);
+	writeFileSync(
+		join(store, "templates", "variants", "web", "AGENTS.md"),
+		"# web agents {{project_name}}\n",
+	);
 	execFileSync("git", ["-C", store, "add", "."], { stdio: "pipe" });
 	execFileSync(
 		"git",
@@ -158,23 +162,81 @@ test("add --skill is repeatable", async () => {
 	});
 });
 
-test("add --variant installs the variant at the project root", async () => {
+test("add --variant stores AGENTS.md as a block in docs/AGENTS.local.md and other files at the project root", async () => {
 	await withProject(async (project) => {
 		// given / when
+		const result = await runCli([
+			"add",
+			"--variant",
+			"web",
+			"--var",
+			"project_name=demo",
+		]);
+		// then
+		assert.equal(result.code, 0);
+		assert.ok(!existsSync(join(project, "web")));
+		assert.equal(
+			readFileSync(join(project, "README.md"), "utf8"),
+			"# web variant\n",
+		);
+		const rootAgents = readFileSync(join(project, "AGENTS.md"), "utf8");
+		assert.ok(!rootAgents.includes("web agents"));
+		const local = readFileSync(
+			join(project, "docs", "AGENTS.local.md"),
+			"utf8",
+		);
+		assert.match(local, /<!-- agentkit:variant:web -->/);
+		assert.match(local, /<!-- \/agentkit:variant:web -->/);
+		assert.match(local, /# web agents demo/);
+		const manifest = readManifest(project);
+		assert.ok(manifest);
+		const blockItem = manifest.items.find(
+			(entry) => entry.template === "variants/web/AGENTS.md",
+		);
+		assert.ok(blockItem);
+		assert.equal(blockItem.target, join("docs", "AGENTS.local.md"));
+		assert.equal(blockItem.block, "web");
+		const fileItem = manifest.items.find(
+			(entry) => entry.template === "variants/web/README.md",
+		);
+		assert.ok(fileItem);
+		assert.equal(fileItem.target, "README.md");
+		assert.equal(fileItem.block, undefined);
+	});
+});
+
+test("add --variant is idempotent: a second run replaces the block instead of duplicating it", async () => {
+	await withProject(async (project) => {
+		// given
+		await runCli(["add", "--variant", "web"]);
+		// when
+		const result = await runCli(["add", "--variant", "web"]);
+		// then
+		assert.equal(result.code, 0);
+		const local = readFileSync(
+			join(project, "docs", "AGENTS.local.md"),
+			"utf8",
+		);
+		assert.equal(local.split("<!-- agentkit:variant:web -->").length - 1, 1);
+	});
+});
+
+test("add --variant skips variant files that already exist at the project root", async () => {
+	await withProject(async (project) => {
+		// given
+		writeFileSync(join(project, "README.md"), "my own readme\n");
+		// when
 		const result = await runCli(["add", "--variant", "web"]);
 		// then
 		assert.equal(result.code, 0);
 		assert.equal(
-			readFileSync(join(project, "web", "README.md"), "utf8"),
-			"# web variant\n",
+			readFileSync(join(project, "README.md"), "utf8"),
+			"my own readme\n",
 		);
-		const manifest = readManifest(project);
-		assert.ok(manifest);
-		const item = manifest.items.find(
-			(entry) => entry.template === "variants/web",
+		assert.match(
+			result.out,
+			/skipped variants\/web\/README.md \(already exists\)/,
 		);
-		assert.ok(item);
-		assert.equal(item.target, "web");
 	});
 });
 
