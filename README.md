@@ -14,7 +14,7 @@ Central store for agent file templates (`AGENTS.md`, `CLAUDE.md`, skills) plus t
 Clone this repository, then alias the CLI:
 
 ```sh
-alias agentkit="node /path/to/ai_template/bin/agentkit"
+alias agentkit="node /path/to/agentkit/bin/agentkit"
 ```
 
 The CLI keeps a local cache of this store at `~/.cache/agentkit/repo` (override with the `AGENTKIT_CACHE` env var; the remote can be overridden with `AGENTKIT_SOURCE`).

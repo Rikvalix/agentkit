@@ -1,5 +1,5 @@
 {
-	"name": "ai-template",
+	"name": "agentkit",
 	"version": "1.0.0",
 	"description": "Central store for agent file templates (AGENTS.md, CLAUDE.md, skills) and the agentkit CLI",
 	"type": "module",
