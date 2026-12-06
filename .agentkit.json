@@ -1,0 +1,17 @@
+{
+	"version": 1,
+	"source": "github.com/Rikvalix/agentkit",
+	"commit": "5b6e00f",
+	"items": [
+		{
+			"template": "skills/issue-writing",
+			"target": "/home/lev/.agents/skills/issue-writing",
+			"sha": "b5849eebe87ec28772dafbe429888c8aa5ddecce80e9dc37c4db78c28fc3bfee"
+		},
+		{
+			"template": "skills/mr-github",
+			"target": "/home/lev/.agents/skills/mr-github",
+			"sha": "48a9143b3200e3fb6fed98d1e281bff1213af5fdedca5143969de27d89758476"
+		}
+	]
+}
