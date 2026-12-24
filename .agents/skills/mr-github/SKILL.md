@@ -22,10 +22,12 @@ Creates a GitHub pull request for the current branch of the current repository.
 4. Deduplicate: call `list_pull_requests` with `state: "open"` and `head: "<owner>:<branch>"`. If a PR already exists for this branch, report its URL and stop.
 5. Build the title:
    - Detect a linked issue from the branch name first (`issue-<num>-<slug>` → #num), then from commit messages (`fixes #num`, `closes #num`). Fetch the issue title via `issue_read` / `search_issues` and use it (or a title directly inspired by it).
-   - If no issue is linked, propose a title derived from the branch name / latest commit (Conventional Commits, e.g. `feat/user-profile` → `feat: user profile`) and ask the user to confirm it before creating anything.
-6. Write the body in English following the [PR body](#pr-body) rules below, then create the PR.
-7. Create the PR with `create_pull_request` (owner, repo, head, base, title, body). Not a draft, no reviewers unless the user explicitly asks.
-8. Report the PR URL to the user.
+   - If no issue is linked, propose a title derived from the branch name / latest commit (Conventional Commits, e.g. `feat/user-profile` → `feat: user profile`).
+6. Write the body in English following the [PR body](#pr-body) rules below.
+7. Whether or not an issue is linked, show the exact proposed title and full body together and ask a single question: "Do you approve this title and description for publication?"
+   - Wait for explicit approval of both before creating the PR. If the user requests edits, apply them and repeat this step with the complete revised proposal. Stop if the user declines.
+8. Create the PR with `create_pull_request` (owner, repo, head, base, title, body) using the approved title and body verbatim. Not a draft, no reviewers unless the user explicitly asks.
+9. Report the PR URL to the user.
 
 ## PR body
 
