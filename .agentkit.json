@@ -1,7 +1,7 @@
 {
 	"version": 1,
 	"source": "github.com/Rikvalix/agentkit",
-	"commit": "5b6e00f",
+	"commit": "c78868d",
 	"items": [
 		{
 			"template": "skills/issue-writing",

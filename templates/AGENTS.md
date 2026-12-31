@@ -8,7 +8,7 @@ Project-specific context, stack and business rules live in `docs/AGENTS.local.md
 
 ## Session workflow
 
-- On a fresh session without history, assess progress from `git log --oneline` and the plan referenced in `docs/AGENTS.local.md`, then resume at the first unfinished item.
+- On a fresh session without history, review `git log --oneline` and `git status -sb` to understand recent commits and pending changes.
 - Never commit directly to the default branch; work on a dedicated branch.
 - Commit messages follow Conventional Commits.
 
@@ -23,7 +23,7 @@ All development happens directly on separated branch
 1. Create a branch named after the Conventional Commits 1.0.0 type it implements, followed by a short description — e.g. `feat/user-profile`, `fix/header-overlap`, `chore/update-deps`.
 2. Commit messages follow the Conventional Commits 1.0.0 convention — e.g. `feat: add user profile page`, `fix: correct header overlap on mobile`.
 3. The user should manually approve the commit
-4. Create a merge request only when the user asks for it, using the `mr_github` skill.
+4. Create a merge request only when the user asks for it, using the `mr-github` skill.
 
 ### Commit Conventions
 
