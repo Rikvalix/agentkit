@@ -1,4 +1,4 @@
-# AGENTS.md — hornet
+# AGENTS.md — {{project_name}}
 
 Generic guidelines for AI agents working on this project.
 
